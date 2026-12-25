@@ -37,6 +37,55 @@ class PathaoWebhookTest extends TestCase
         $response->assertStatus(202);
     }
 
+    public function test_integration_ping_never_reveals_the_webhook_secret(): void
+    {
+        config(['services.pathao.webhook_secret' => 'super-secret']);
+
+        $response = $this->postJson('/webhook/pathao', ['event' => 'webhook_integration']);
+
+        $response->assertStatus(202);
+        $response->assertHeaderMissing('X-Pathao-Merchant-Webhook-Integration-Secret');
+        $this->assertStringNotContainsString('super-secret', (string) $response->baseResponse);
+    }
+
+    public function test_integration_ping_echoes_pathaos_challenge(): void
+    {
+        config([
+            'services.pathao.webhook_secret' => 'super-secret',
+            'services.pathao.webhook_integration_secret' => 'integration-value',
+        ]);
+
+        $this->postJson('/webhook/pathao', ['event' => 'webhook_integration'], [
+            'X-Pathao-Merchant-Webhook-Integration-Secret' => 'pathao-challenge',
+        ])->assertStatus(202)
+            ->assertHeader('X-Pathao-Merchant-Webhook-Integration-Secret', 'pathao-challenge');
+    }
+
+    public function test_integration_ping_falls_back_to_configured_integration_value(): void
+    {
+        config([
+            'services.pathao.webhook_secret' => 'super-secret',
+            'services.pathao.webhook_integration_secret' => 'integration-value',
+        ]);
+
+        $this->postJson('/webhook/pathao', ['event' => 'webhook_integration'])
+            ->assertStatus(202)
+            ->assertHeader('X-Pathao-Merchant-Webhook-Integration-Secret', 'integration-value');
+    }
+
+    public function test_unsigned_event_does_not_reveal_the_webhook_secret(): void
+    {
+        config(['services.pathao.webhook_secret' => 'super-secret']);
+
+        $response = $this->postJson('/webhook/pathao', [
+            'consignment_id' => 'DT123456',
+            'order_status' => 'Delivered',
+        ]);
+
+        $response->assertStatus(401);
+        $this->assertStringNotContainsString('super-secret', (string) $response->baseResponse);
+    }
+
     public function test_delivered_webhook_updates_order_status(): void
     {
         $order = $this->makeShippedOrder();

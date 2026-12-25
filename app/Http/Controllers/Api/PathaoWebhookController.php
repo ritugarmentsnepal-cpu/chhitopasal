@@ -27,12 +27,19 @@ class PathaoWebhookController extends Controller
 
         // Handle Pathao's initial webhook test ping FIRST, before security checks
         if ($request->input('event') === 'webhook_integration') {
-            $secretToReturn = $configuredSecret
-                              ?: $request->header('X-Pathao-Merchant-Webhook-Integration-Secret');
+            // SEC: this ping is unauthenticated, so never answer with our own
+            // webhook secret. Echo Pathao's challenge value, or the separately
+            // configured integration value if the ping doesn't carry one.
+            $integrationSecret = $request->header('X-Pathao-Merchant-Webhook-Integration-Secret')
+                              ?: config('services.pathao.webhook_integration_secret');
 
-            return response()->json(['status' => 'success', 'message' => 'Integration verified'])
-                             ->setStatusCode(202)
-                             ->header('X-Pathao-Merchant-Webhook-Integration-Secret', $secretToReturn);
+            $response = response()->json(['status' => 'success', 'message' => 'Integration verified'], 202);
+
+            if ($integrationSecret) {
+                $response->header('X-Pathao-Merchant-Webhook-Integration-Secret', $integrationSecret);
+            }
+
+            return $response;
         }
 
         // SEC: without a configured secret anyone can flip order statuses —

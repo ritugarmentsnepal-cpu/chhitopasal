@@ -43,6 +43,9 @@ return [
         'password' => env('PATHAO_PASSWORD'),
         'store_id' => env('PATHAO_STORE_ID'),
         'webhook_secret' => env('PATHAO_WEBHOOK_SECRET'),
+        // Value Pathao expects back from its setup ping. Sent to anyone who
+        // pings, so it must never be the same as webhook_secret.
+        'webhook_integration_secret' => env('PATHAO_WEBHOOK_INTEGRATION_SECRET'),
     ],
     'facebook' => [
         'client_id' => env('FACEBOOK_APP_ID'),
